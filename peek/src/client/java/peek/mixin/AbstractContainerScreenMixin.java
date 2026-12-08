@@ -4,15 +4,16 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import org.joml.Matrix3x2fStack;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,16 +26,21 @@ import peek.util.RenderGUI;
 import java.util.List;
 
 @Mixin(AbstractContainerScreen.class)
-public class AbstractContainerScreenMixin {
+public abstract class AbstractContainerScreenMixin {
     @Shadow
-    protected Slot hoveredSlot;
+    protected abstract @Nullable SlotWidget getHoveredSlot();
 
-    @Inject(at = @At("HEAD"), method = "extractTooltip", cancellable = true)
-    protected void extractTooltip(GuiGraphicsExtractor guiGraphics, int x, int y, CallbackInfo info) {
-        if (hoveredSlot == null)
+    @Inject(at = @At("TAIL"), method = "extractContents")
+    //protected void extractTooltip(GuiGraphicsExtractor guiGraphics, int x, int y, CallbackInfo info) {
+    public void extractContents(final GuiGraphicsExtractor graphics, CallbackInfo info) {
+        if (getHoveredSlot() == null)
             return;
 
-        ItemStack focusedStack = hoveredSlot.getItem();
+        int x = (int)Main.mc.mouseHandler.getScaledXPos(Main.mc.getWindow());
+        int y = (int)Main.mc.mouseHandler.getScaledYPos(Main.mc.getWindow());
+
+
+        ItemStack focusedStack = getHoveredSlot().slot().getItem();
 
         final int SLOT_WIDTH = 18;
         final int MAX_WIDTH = SLOT_WIDTH * 9;
@@ -75,13 +81,13 @@ public class AbstractContainerScreenMixin {
 
             ItemStack shulkerItem;
 
-            Matrix3x2fStack matrix3fStack = guiGraphics.pose().pushMatrix();
+            Matrix3x2fStack matrix3fStack = graphics.pose().pushMatrix();
 
-            guiGraphics.pose().translate(0.0F, 0.0F, matrix3fStack.identity());
+            graphics.pose().translate(0.0F, 0.0F, matrix3fStack.identity());
 
-            guiGraphics.fill(posX, posY, posX + MAX_WIDTH, posY + textRenderer.lineHeight + 4, BACKGROUND_COLOR);
-            RenderGUI.drawBorder(guiGraphics, posX, posY, MAX_WIDTH, textRenderer.lineHeight + 4, BORDER_COLOR);
-            guiGraphics.text(textRenderer, focusedStack.getHoverName(), posX + 3, posY + 3, FOREGROUND_COLOR, true);
+            graphics.fill(posX, posY, posX + MAX_WIDTH, posY + textRenderer.lineHeight + 4, BACKGROUND_COLOR);
+            RenderGUI.drawBorder(graphics, posX, posY, MAX_WIDTH, textRenderer.lineHeight + 4, BORDER_COLOR);
+            graphics.text(textRenderer, focusedStack.getHoverName(), posX + 3, posY + 3, FOREGROUND_COLOR, true);
 
             posY += textRenderer.lineHeight + 4;
 
@@ -91,11 +97,11 @@ public class AbstractContainerScreenMixin {
                     shulkerItem = itemsToPeek.size() > itemIndex ? itemsToPeek.get(itemIndex) : ItemStack.EMPTY;
                     int stackCount = shulkerItem.getCount();
 
-                    guiGraphics.fill(posX, posY, posX + SLOT_WIDTH, posY + SLOT_WIDTH, BACKGROUND_COLOR);
-                    RenderGUI.drawBorder(guiGraphics, posX, posY, SLOT_WIDTH, SLOT_WIDTH, BORDER_COLOR);
+                    graphics.fill(posX, posY, posX + SLOT_WIDTH, posY + SLOT_WIDTH, BACKGROUND_COLOR);
+                    RenderGUI.drawBorder(graphics, posX, posY, SLOT_WIDTH, SLOT_WIDTH, BORDER_COLOR);
 
-                    guiGraphics.item(shulkerItem, posX + 1, posY + 1);
-                    guiGraphics.itemDecorations(textRenderer, shulkerItem, posX + 1, posY + 1, stackCount > 1 ? String.valueOf(stackCount) : "");
+                    graphics.item(shulkerItem, posX + 1, posY + 1);
+                    graphics.itemDecorations(textRenderer, shulkerItem, posX + 1, posY + 1, stackCount > 1 ? String.valueOf(stackCount) : "");
 
                     posX += SLOT_WIDTH;
                     itemIndex++;
@@ -106,8 +112,6 @@ public class AbstractContainerScreenMixin {
             }
 
             matrix3fStack.popMatrix();
-
-            info.cancel();
         }
     }
 }

@@ -5,6 +5,7 @@
   "client": [
     "ClientLevelMixin",
     "AbstractContainerScreenMixin",
+    "SlotWidgetMixin",
     "ConnectScreenMixin"
   ],
   "injectors": {
